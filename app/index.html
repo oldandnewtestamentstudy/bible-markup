@@ -1,0 +1,1215 @@
+<meta charset="utf-8">
+<title>Библия с пометками</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Библия">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=Golos+Text:wght@400;500;600&family=Gentium+Book+Plus:ital,wght@0,400;0,700;1,400&display=swap">
+<style>
+/* Layout: one reading column of verse rows (number · text · margin notes), sticky top bar, floating tool dock */
+:root{
+  --paper:#F5F6F8; --chrome:#FFFFFF; --ink:#1B2230; --ink-soft:#5D6678; --rule:#DCE0E7;
+  --accent:#7D2232; --accent-ink:#FFFFFF; --note-ink:#1F4F8F; --gold:#9A7718; --sel:rgba(45,111,196,.16); --sel-line:#2D6FC4;
+  --m-yellow:rgba(255,222,89,.75); --m-green:rgba(140,220,130,.6); --m-blue:rgba(140,195,245,.62); --m-pink:rgba(245,160,190,.6); --m-orange:rgba(255,183,110,.68);
+  --m-ink:rgba(60,75,100,.22); --s-ink:#1F3354;
+  --s-yellow:#C99A00; --s-green:#2E9E4F; --s-blue:#2D6FC4; --s-pink:#C2457A; --s-orange:#D9731A;
+  --shadow:0 6px 24px rgba(20,28,45,.14), 0 1px 3px rgba(20,28,45,.10);
+  --f-text:"Literata", "PT Serif", Georgia, "Times New Roman", serif;
+  --f-greek:"Gentium Book Plus", "Gentium Plus", "Palatino Linotype", "Times New Roman", serif;
+  --f-ui:"Golos Text", -apple-system, "Segoe UI", Roboto, sans-serif;
+  --fs:21px;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --paper:#13161C; --chrome:#1B1F27; --ink:#E5E8ED; --ink-soft:#98A1B2; --rule:#2B313D;
+  --accent:#E07C8B; --accent-ink:#1B1F27; --note-ink:#8DB6F0; --gold:#D3B05A; --sel:rgba(110,165,240,.22); --sel-line:#78A9EE;
+  --m-yellow:rgba(255,214,0,.34); --m-green:rgba(90,210,110,.30); --m-blue:rgba(90,160,245,.34); --m-pink:rgba(240,110,160,.32); --m-orange:rgba(255,150,50,.34);
+  --m-ink:rgba(200,210,230,.22); --s-ink:#C9D6EE;
+  --s-yellow:#E8C440; --s-green:#5CCB7B; --s-blue:#6FA8F0; --s-pink:#EC7FAD; --s-orange:#F29A4E;
+  --shadow:0 6px 24px rgba(0,0,0,.45), 0 1px 3px rgba(0,0,0,.4); color-scheme:dark }}
+:root[data-theme="dark"]{
+  --paper:#13161C; --chrome:#1B1F27; --ink:#E5E8ED; --ink-soft:#98A1B2; --rule:#2B313D;
+  --accent:#E07C8B; --accent-ink:#1B1F27; --note-ink:#8DB6F0; --gold:#D3B05A; --sel:rgba(110,165,240,.22); --sel-line:#78A9EE;
+  --m-yellow:rgba(255,214,0,.34); --m-green:rgba(90,210,110,.30); --m-blue:rgba(90,160,245,.34); --m-pink:rgba(240,110,160,.32); --m-orange:rgba(255,150,50,.34);
+  --m-ink:rgba(200,210,230,.22); --s-ink:#C9D6EE;
+  --s-yellow:#E8C440; --s-green:#5CCB7B; --s-blue:#6FA8F0; --s-pink:#EC7FAD; --s-orange:#F29A4E;
+  --shadow:0 6px 24px rgba(0,0,0,.45), 0 1px 3px rgba(0,0,0,.4); color-scheme:dark }
+
+[hidden]{display:none!important}
+html,body{height:100%}
+body{background:var(--paper); color:var(--ink); font-family:var(--f-ui); font-size:15px; -webkit-text-size-adjust:100%}
+body::before{content:""; position:fixed; inset:0 0 auto; height:env(safe-area-inset-top,0px); z-index:30; background:var(--chrome)}
+button{font:inherit; color:inherit; background:none; border:0; cursor:pointer; -webkit-tap-highlight-color:transparent}
+button:focus-visible, a:focus-visible, textarea:focus-visible{outline:2px solid var(--sel-line); outline-offset:2px}
+
+/* top bar */
+.bar{position:sticky; top:env(safe-area-inset-top,0px); z-index:20; background:var(--chrome); border-bottom:1px solid var(--rule);
+  padding-left:max(12px, env(safe-area-inset-left,0px)); padding-right:max(12px, env(safe-area-inset-right,0px)); padding-block:8px;
+  display:flex; align-items:center; gap:6px}
+.bar .grow{flex:1}
+.btn{height:38px; min-width:38px; padding:0 12px; border-radius:10px; display:inline-flex; align-items:center; justify-content:center; gap:6px; font-weight:500; white-space:nowrap}
+.btn:hover{background:var(--sel)}
+#syncbtn{position:relative; font-size:13px; color:var(--ink-soft)}
+.sdot{position:absolute; top:7px; right:7px; width:8px; height:8px; border-radius:50%; background:var(--s-green)}
+.sdot.pending{background:var(--s-orange)} .sdot.busy{background:var(--s-blue)} .sdot.bad{background:var(--accent)}
+#grcbtn[aria-pressed="true"], #pink[aria-pressed="true"]{background:var(--sel); color:var(--sel-line)}
+.btn.ref{font-weight:600; font-size:16px; padding:0 10px}
+.btn.ref small{font-weight:400; color:var(--ink-soft); font-size:13px}
+.btn.solid{background:var(--accent); color:var(--accent-ink)}
+.btn.solid:hover{filter:brightness(1.08); background:var(--accent)}
+.icon{width:20px; height:20px; stroke:currentColor; fill:none; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round}
+
+/* reading column */
+main{padding-left:max(10px, env(safe-area-inset-left,0px)); padding-right:max(10px, env(safe-area-inset-right,0px)); padding-block:28px 180px}
+.page{max-width:none; margin:0}
+.head{max-width:36em; margin:0 0 22px; font-size:var(--fs)}
+.head .book{font-family:var(--f-ui); font-size:13px; letter-spacing:.12em; text-transform:uppercase; color:var(--ink-soft)}
+.head h1{font-family:var(--f-text); font-weight:400; font-size:2.1em; margin:2px 0 0; line-height:1.1; text-wrap:balance}
+.head h1 b{color:var(--accent); font-weight:600}
+
+#text{font-family:var(--f-text); font-size:var(--fs); line-height:1.75; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none}
+.vr{position:relative; display:grid; grid-template-columns:1.25em minmax(0,1fr); column-gap:.3em; padding:1px 0}
+.vn{font-family:var(--f-ui); font-size:.58em; color:var(--gold); font-weight:600; text-align:right; padding-top:.62em; font-variant-numeric:tabular-nums; cursor:pointer; border-radius:6px}
+.vr.vsel .vn{color:var(--sel-line)}
+.vt{min-width:0}
+.vnotes{grid-column:2; display:flex; flex-direction:column; gap:6px; margin:4px 0 10px}
+.vnotes:empty{display:none}
+.gk{font-family:var(--f-greek); font-size:calc(var(--fs) * 1.04); line-height:1.7; min-width:0; grid-column:2; margin:2px 0 10px; padding-left:.7em; border-left:2px solid var(--rule)}
+.gmiss{font-family:var(--f-ui); font-size:13px; color:var(--ink-soft); font-style:italic}
+.credit{font-size:12px; color:var(--ink-soft); line-height:1.5; margin:28px 0 0 1.55em; max-width:40em}
+@media (min-width: 900px){
+  .vr.two, body.present .vr.two{grid-template-columns:1.25em minmax(0,1fr) minmax(0,1fr); column-gap:.3em}
+  .vr.two .gk{grid-column:3; grid-row:1; margin:0; padding-left:1.5em; border-left:0}
+  .vr.two .vnotes, body.present .vr.two .vnotes{grid-column:2 / span 2}
+}
+.w{border-radius:3px; cursor:pointer}
+svg.ink{position:absolute; left:0; top:0; width:1px; height:1px; overflow:visible; pointer-events:none; z-index:2}
+body.finger-draw #text{touch-action:none}
+body.drawing #text .w{cursor:crosshair}
+.tb .dots{display:flex; align-items:center; gap:3px}
+.tb .dots i{display:block; border-radius:50%; background:var(--ink-soft)}
+.tb .dots i.on{background:var(--ink)}
+.it{font-style:italic}
+.br{color:var(--ink-soft)}
+.hl{background:var(--hl)}
+.ul{text-decoration:underline; text-decoration-color:var(--ul); text-decoration-thickness:2px; text-underline-offset:4px; text-decoration-skip-ink:none}
+.cc{box-shadow:inset 0 1.5px 0 var(--cc), inset 0 -1.5px 0 var(--cc)}
+.cc.cs{box-shadow:inset 0 1.5px 0 var(--cc), inset 0 -1.5px 0 var(--cc), inset 1.5px 0 0 var(--cc); border-top-left-radius:.6em; border-bottom-left-radius:.6em; padding-left:.18em}
+.cc.ce{box-shadow:inset 0 1.5px 0 var(--cc), inset 0 -1.5px 0 var(--cc), inset -1.5px 0 0 var(--cc); border-top-right-radius:.6em; border-bottom-right-radius:.6em; padding-right:.18em}
+.cc.cs.ce{box-shadow:inset 0 0 0 1.5px var(--cc)}
+.nt{text-decoration:underline dotted; text-decoration-color:var(--accent); text-underline-offset:5px}
+.ul.nt{text-decoration-style:solid}
+.sel{background-image:linear-gradient(var(--sel),var(--sel)); box-shadow:0 2px 0 var(--sel-line)}
+body.pen-live .sel{background-image:linear-gradient(var(--pv),var(--pv)); box-shadow:none}
+.nmark{display:inline-block; width:.42em; height:.42em; border-radius:50%; background:var(--accent); vertical-align:.5em; margin-left:.12em}
+
+.note{font-family:var(--f-ui); font-size:14px; line-height:1.45; text-align:left; padding:7px 10px 8px; border-radius:8px; background:var(--chrome); border:1px solid var(--rule)}
+.note .q{display:block; font-size:12px; color:var(--ink-soft); margin-bottom:2px}
+.note .q i{font-style:normal; color:var(--accent); font-weight:600; margin-right:6px; font-size:11px; letter-spacing:.06em; text-transform:uppercase}
+.note.lesson .q i{color:var(--gold)}
+.note .tx{white-space:pre-wrap; display:block; font-family:var(--f-text); font-size:calc(var(--fs) * .9); line-height:1.6; color:var(--note-ink)}
+.note.ai .q i{color:var(--note-ink)}
+
+.chapnav{display:flex; justify-content:space-between; gap:12px; max-width:38em; margin:36px 0 0 1.55em; font-size:15px}
+.chapnav button{color:var(--accent); font-weight:500; padding:8px 0}
+
+/* tool dock */
+.dock{position:fixed; left:50%; transform:translateX(-50%); bottom:calc(14px + env(safe-area-inset-bottom,0px)); z-index:25;
+  background:var(--chrome); border:1px solid var(--rule); border-radius:18px; box-shadow:var(--shadow);
+  padding:8px 10px; display:flex; flex-direction:column; gap:6px; width:max-content; max-width:calc(100vw - 24px)}
+.selinfo{display:flex; flex-wrap:wrap; align-items:center; gap:8px; font-size:13px; color:var(--ink-soft); padding:0 4px}
+.selinfo b{color:var(--ink); font-weight:600}
+#selgr .lem{font-family:var(--f-greek); font-size:16px; color:var(--ink); margin:0 4px 0 8px}
+.selinfo .grow{flex:1}
+.selinfo button{color:var(--accent); font-weight:500; padding:2px 6px}
+.tools{display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:4px}
+.sep{width:1px; height:26px; background:var(--rule); margin:0 4px}
+.sw{width:34px; height:34px; border-radius:50%; display:grid; place-items:center}
+.sw span{width:22px; height:22px; border-radius:50%; background:var(--c); border:1.5px solid var(--cs)}
+.sw[aria-pressed="true"] span{box-shadow:0 0 0 2.5px var(--chrome), 0 0 0 4.5px var(--cs)}
+.tb{width:38px; height:38px; border-radius:10px; display:grid; place-items:center; color:var(--ink-soft)}
+.tb[aria-pressed="true"]{background:var(--sel); color:var(--ink)}
+.tb:disabled{opacity:.35; cursor:default}
+.tb .glyph{font-family:var(--f-text); font-size:19px; line-height:1; color:var(--ink)}
+.layer{height:34px; padding:0 12px; border-radius:17px; border:1px solid var(--rule); font-size:13px; font-weight:500}
+.layer.lesson{border-color:var(--gold); color:var(--gold)}
+
+/* overlays */
+.scrim{position:fixed; inset:0; z-index:40; background:rgba(10,14,22,.38); display:flex; align-items:flex-start; justify-content:center;
+  padding:calc(56px + env(safe-area-inset-top,0px)) max(12px, env(safe-area-inset-right,0px)) 12px max(12px, env(safe-area-inset-left,0px))}
+.sheet{background:var(--chrome); border-radius:16px; box-shadow:var(--shadow); width:min(44rem,100%); max-height:100%; overflow:auto; padding:16px 18px 18px}
+.sheet h2{font-size:13px; letter-spacing:.12em; text-transform:uppercase; color:var(--ink-soft); font-weight:600; margin:14px 0 8px}
+.sheet h2:first-child{margin-top:2px}
+.grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(64px,1fr)); gap:6px}
+.grid.ch{grid-template-columns:repeat(auto-fill,minmax(48px,1fr))}
+.grid button{height:44px; border-radius:10px; background:var(--paper); font-weight:500; font-variant-numeric:tabular-nums}
+.grid button:hover, .grid button.on{background:var(--accent); color:var(--accent-ink)}
+.sheethead{display:flex; align-items:center; gap:8px}
+.sheethead .t{flex:1; font-family:var(--f-text); font-size:22px}
+textarea{width:100%; box-sizing:border-box; font:16px/1.5 var(--f-ui); color:var(--ink); background:var(--paper); border:1px solid var(--rule); border-radius:10px; padding:10px 12px; resize:vertical}
+#note-text{min-height:140px}
+.row{display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:12px}
+.row .grow{flex:1}
+.seg{display:inline-flex; border:1px solid var(--rule); border-radius:10px; overflow:hidden}
+.seg button{padding:8px 12px; font-size:14px}
+.seg button[aria-pressed="true"]{background:var(--accent); color:var(--accent-ink)}
+.quote{font-family:var(--f-text); font-size:16px; color:var(--ink-soft); margin:2px 0 10px; line-height:1.5}
+/* search */
+.sform{display:flex; gap:8px; margin-top:10px}
+.sform input{flex:1; min-width:0; box-sizing:border-box; font:17px/1.4 var(--f-ui); color:var(--ink); background:var(--paper); border:1px solid var(--rule); border-radius:10px; padding:9px 12px}
+.sform input:focus{outline:2px solid var(--sel-line); outline-offset:1px}
+#sstatus{margin:10px 2px 6px}
+#sres{display:flex; flex-direction:column}
+.sr{display:block; width:100%; text-align:left; padding:10px 4px; border-top:1px solid var(--rule); border-radius:0}
+.sr:hover{background:var(--sel)}
+.sr b{display:block; font-family:var(--f-ui); font-size:13px; font-weight:600; color:var(--accent); margin-bottom:2px}
+.sr span{display:block; font-family:var(--f-text); font-size:17px; line-height:1.5; color:var(--ink)}
+.sr span.grc{font-family:var(--f-greek)}
+.sr mark{background:var(--m-yellow); color:inherit; border-radius:3px; padding:0 1px}
+.vr.flash{animation:vflash 2.6s ease-out}
+@keyframes vflash{0%,30%{background:var(--sel)} 100%{background:transparent}}
+.menu .item{display:flex; align-items:center; gap:10px; padding:10px 0; border-top:1px solid var(--rule)}
+.menu .item:first-of-type{border-top:0}
+.menu .item .grow{flex:1}
+.check{width:22px; height:22px; border-radius:6px; border:1.5px solid var(--ink-soft); display:grid; place-items:center}
+.check[aria-checked="true"]{background:var(--accent); border-color:var(--accent); color:var(--accent-ink)}
+.hint{font-size:13px; color:var(--ink-soft); line-height:1.5}
+.toast{position:fixed; left:50%; top:calc(64px + env(safe-area-inset-top,0px)); transform:translateX(-50%); z-index:50; background:var(--ink); color:var(--paper); padding:8px 14px; border-radius:10px; font-size:14px}
+
+/* presentation */
+body.present .bar .np{display:none}
+body.present .dock{display:none}
+body.present #text{--fs:var(--pfs)}
+body.present .head{font-size:var(--pfs)}
+body.present .vr{grid-template-columns:2.1em minmax(0,40em)}
+body.present .vnotes{grid-column:2; grid-row:auto; margin:4px 0 12px}
+body.present .note{font-size:.62em; font-size:max(16px,calc(var(--pfs) * .62))}
+body:not(.present) .po{display:none}
+
+@media (max-width: 560px){
+  :root{--fs:19px}
+  .bar .lbl{display:none}
+  .head h1{font-size:1.8em}
+  .vr{grid-template-columns:1.25em minmax(0,1fr)}
+  .chapnav{margin-left:1.55em}
+}
+@media (prefers-reduced-motion: no-preference){ .dock, .note{transition:opacity .15s} }
+</style>
+
+<header class="bar">
+  <button class="btn ref" id="refbtn" aria-label="Выбрать книгу и главу"><span id="refname">…</span></button>
+  <button class="btn" id="prev" aria-label="Предыдущая глава"><svg class="icon" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+  <button class="btn" id="next" aria-label="Следующая глава"><svg class="icon" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+  <span class="grow"></span>
+  <button class="btn" id="grcbtn" aria-pressed="false" hidden><span style="font-family:var(--f-greek);font-size:18px">αβ</span><span class="lbl">Греч.</span></button>
+  <button class="btn np" id="syncbtn" hidden title="Синхронизация"><svg class="icon" viewBox="0 0 24 24"><path d="M7 18a4.5 4.5 0 01-.6-8.96A6 6 0 0118 9.5a4 4 0 01-.5 8.5z"/></svg><span class="lbl" id="synclbl"></span><span class="sdot" id="sdot"></span></button>
+  <button class="btn np" id="searchbtn" aria-label="Поиск"><svg class="icon" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20"/></svg><span class="lbl">Поиск</span></button>
+  <button class="btn np" id="menubtn" aria-label="Настройки"><span style="font-family:var(--f-text);font-size:18px">Aa</span></button>
+  <button class="btn np solid" id="present"><svg class="icon" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M12 16v4M8 20h8"/></svg><span class="lbl">Показ</span></button>
+  <button class="btn po" id="pfont-">A−</button>
+  <button class="btn po" id="pfont+">A+</button>
+  <button class="btn po" id="ptheme">Фон</button>
+  <button class="btn po" id="pink" aria-pressed="false">Перо</button>
+  <button class="btn po" id="pundo" aria-label="Отменить">↶</button>
+  <button class="btn po solid" id="pexit">Выйти</button>
+</header>
+
+<main>
+  <div class="page">
+    <div class="head"><div class="book" id="bookname"></div><h1 id="chaptitle"></h1></div>
+    <div id="text" aria-live="polite"></div>
+    <div class="chapnav"><button id="prev2"></button><button id="next2"></button></div>
+    <p class="credit" id="credit" hidden>Греческий текст: SBL Greek New Testament (Society of Biblical Literature, Logos Bible Software). Морфология и леммы: MorphGNT (J. K. Tauber), CC BY-SA.</p>
+  </div>
+</main>
+
+<div class="dock" id="dock">
+  <div class="selinfo" id="selinfo" hidden><span>Выделено: <b id="selref"></b><span id="selgr"></span></span><span class="grow"></span><button id="selclear">Снять</button></div>
+  <div class="tools">
+    <div id="swatches" style="display:contents"></div>
+    <span class="sep"></span>
+    <button class="tb" data-style="hl" title="Маркер" aria-label="Маркер"><svg class="icon" viewBox="0 0 24 24"><path d="M14.5 4.5l5 5L10 19H5v-5z"/><path d="M4 21h16" stroke-width="2.4"/></svg></button>
+    <button class="tb" data-style="ul" title="Подчеркнуть" aria-label="Подчеркнуть"><span class="glyph" style="text-decoration:underline 2px;text-underline-offset:3px">Ч</span></button>
+    <button class="tb" data-style="cc" title="Обвести" aria-label="Обвести"><svg class="icon" viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="9.5" ry="6"/></svg></button>
+    <button class="tb" data-style="ink" title="Перо: писать от руки" aria-label="Перо"><svg class="icon" viewBox="0 0 24 24"><path d="M4 20c3-1 5-3 6.5-4.5L19 7a2.1 2.1 0 00-3-3l-8.5 8.5C6 14 5 17 4 20z"/><path d="M14.5 5.5l3 3"/></svg></button>
+    <button class="tb" id="inkw" title="Толщина пера" aria-label="Толщина пера" hidden><span class="dots"></span></button>
+    <button class="tb" data-style="erase" title="Ластик" aria-label="Ластик"><svg class="icon" viewBox="0 0 24 24"><path d="M8 20h12M5.5 14.5l8-8a2 2 0 012.8 0l2.2 2.2a2 2 0 010 2.8L12 18H8z"/></svg></button>
+    <span class="sep"></span>
+    <button class="tb" id="undobtn" title="Отменить" aria-label="Отменить" disabled><svg class="icon" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/></svg></button>
+    <button class="tb" id="notebtn" title="Комментарий" aria-label="Комментарий" disabled><svg class="icon" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg></button>
+    <button class="layer" id="layerbtn"></button>
+  </div>
+</div>
+
+<div class="scrim" id="nav" hidden><div class="sheet" id="navsheet"></div></div>
+<div class="scrim" id="search" hidden><div class="sheet">
+  <div class="sheethead"><div class="t">Поиск</div><button class="btn" id="searchclose" aria-label="Закрыть">✕</button></div>
+  <form class="sform" id="sform"><input id="sq" type="search" placeholder="Слово или фраза" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"><button class="btn solid" type="submit">Найти</button></form>
+  <div class="row">
+    <div class="seg" id="sscope"><button type="button" data-s="all">Вся Библия</button><button type="button" data-s="ot">ВЗ</button><button type="button" data-s="nt">НЗ</button><button type="button" data-s="book" id="sbook">Эта книга</button></div>
+    <div class="seg" id="slang"><button type="button" data-l="syn">Русский</button><button type="button" data-l="grc">Греческий</button></div>
+  </div>
+  <p class="hint" id="sstatus">Можно вводить начало слова: «закваск» найдёт «закваске» и «закваску». Буквы е/ё не различаются, в греческом ударения можно не ставить.</p>
+  <div id="sres"></div>
+</div></div>
+
+<div class="scrim" id="noteed" hidden><div class="sheet">
+  <div class="sheethead"><div class="t" id="noteref"></div><button class="btn" id="noteclose" aria-label="Закрыть">✕</button></div>
+  <div class="quote" id="notequote"></div>
+  <textarea id="note-text" placeholder="Комментарий к выделенному месту"></textarea>
+  <div class="row">
+    <div class="seg" id="notelayer"><button data-l="me">Личное</button><button data-l="lesson">Для урока</button></div>
+    <span class="grow"></span>
+    <button class="btn" id="notedel" style="color:var(--accent)">Удалить</button>
+    <button class="btn solid" id="notesave">Сохранить</button>
+  </div>
+</div></div>
+
+<div class="scrim" id="menu" hidden><div class="sheet menu">
+  <div class="sheethead"><div class="t">Настройки</div><button class="btn" id="menuclose" aria-label="Закрыть">✕</button></div>
+  <h2>Шрифт</h2>
+  <div class="row" style="margin-top:0"><button class="btn" id="font-" style="background:var(--paper)">A−</button><span id="fontval" style="min-width:3em;text-align:center;font-variant-numeric:tabular-nums"></span><button class="btn" id="font+" style="background:var(--paper)">A+</button></div>
+  <h2>Показывать пометки</h2>
+  <div class="item"><span class="grow">Личные</span><button class="check" role="checkbox" id="showMe"></button></div>
+  <div class="item"><span class="grow">Для урока</span><button class="check" role="checkbox" id="showLesson"></button></div>
+  <div class="item"><span class="grow">Комментарии Claude</span><button class="check" role="checkbox" id="showAI"></button></div>
+  <p class="hint">В режиме «Показ» личные пометки всегда скрыты, видно только слой «Для урока» (и комментарии Claude, если они включены).</p>
+  <h2>Перо</h2>
+  <div class="item"><span class="grow">Писать пальцем</span><button class="check" role="checkbox" id="finger"></button></div>
+  <p class="hint">Для телефона и iPad без Pencil. Пока выбраны перо или ластик, палец пишет, а не листает; чтобы листать, выберите маркер. Apple Pencil пишет всегда, палец при нём листает.</p>
+  <h2>Резервная копия</h2>
+  <p class="hint" id="synchint">Когда программа открыта с вашего Cloudflare, пометки сами синхронизируются между iPad, телефоном и Mac. Копия ниже нужна на всякий случай: скопируйте её и сохраните в Заметках или файле.</p>
+  <textarea id="backup" rows="4" spellcheck="false"></textarea>
+  <div class="row"><button class="btn solid" id="copybk">Скопировать</button><button class="btn" id="importbk" style="background:var(--paper)">Загрузить из поля</button><span class="hint" id="bkcount"></span></div>
+</div></div>
+
+<script>
+(function(){
+"use strict";
+const COLORS = [["ink","Чернила"],["yellow","Жёлтый"],["green","Зелёный"],["blue","Синий"],["pink","Розовый"],["orange","Оранжевый"]];
+const $ = id => document.getElementById(id);
+const store = {
+  get(k, d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch(e){ return d; } },
+  set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+};
+const S = {
+  books: [], byId: {}, cache: {},
+  cur: store.get("bm.pos", {b:"John", c:1}),
+  ann: store.get("bm.ann", []),
+  p: Object.assign({fs:21, pfs:34, color:"yellow", style:"hl", layer:"me", showMe:true, showLesson:true, showAI:true, grc:true, inkw:0.09, finger:null}, store.get("bm.prefs", {})),
+  sel: null, words: [], idx: new Map()
+};
+/* ---------- sync ---------- */
+const SYNC = { on: false, since: store.get("bm.since", 0), dirty: store.get("bm.dirty", {}), dels: store.get("bm.dels", {}), busy: false, t: 0, needPaint: false };
+function annJson(a){ const {u, _del, ...r} = a; return JSON.stringify(r); }
+let lastSaved = new Map(S.ann.map(a => [a.id, annJson(a)]));
+function persistSync(){ store.set("bm.dirty", SYNC.dirty); store.set("bm.dels", SYNC.dels); store.set("bm.since", SYNC.since); }
+function saveAnn(){
+  const now = Date.now(), cur = new Map();
+  for (const a of S.ann){
+    const j = annJson(a); cur.set(a.id, j);
+    if (lastSaved.get(a.id) !== j){ a.u = now; SYNC.dirty[a.id] = 1; delete SYNC.dels[a.id]; }
+  }
+  for (const id of lastSaved.keys()) if (!cur.has(id)){ SYNC.dirty[id] = 1; SYNC.dels[id] = now; }
+  lastSaved = cur;
+  store.set("bm.ann", S.ann); persistSync();
+  scheduleSync(1500);
+}
+function scheduleSync(ms){ if (!SYNC.on) return; clearTimeout(SYNC.t); SYNC.t = setTimeout(syncNow, ms); updateSyncUI(); }
+function setSyncState(st){ SYNC.state = st; updateSyncUI(); }
+function updateSyncUI(){
+  const b = $("syncbtn"); if (!b) return;
+  b.hidden = !(SYNC.on || SYNC.state === "login");
+  const pending = Object.keys(SYNC.dirty).length;
+  const st = SYNC.state === "login" ? "login" : SYNC.busy ? "busy" : (SYNC.state === "offline" || SYNC.state === "error") ? SYNC.state : pending ? "pending" : "ok";
+  const label = {ok: "Сохранено", busy: "Синхр…", pending: "Ждёт", offline: "Нет сети", error: "Ошибка", login: "Войти"}[st];
+  $("synclbl").textContent = label;
+  $("sdot").className = "sdot" + (st === "pending" ? " pending" : st === "busy" ? " busy" : (st === "ok") ? "" : " bad");
+  b.title = {ok: "Все пометки сохранены на сервере", busy: "Идёт синхронизация", pending: "Есть изменения, ещё не отправленные на сервер (" + pending + ")", offline: "Нет связи с сервером, пометки сохранены на устройстве и отправятся позже", error: "Сервер не ответил, попробую ещё раз", login: "Нужно войти, чтобы синхронизировать"}[st];
+}
+function applyRows(rows){
+  let changed = false;
+  for (const row of rows){
+    if (SYNC.dirty[row.id]) continue;
+    const i = S.ann.findIndex(a => a.id === row.id);
+    if (row.x){
+      if (i >= 0){ S.ann.splice(i, 1); changed = true; }
+      lastSaved.delete(row.id); delete SYNC.dels[row.id];
+    } else {
+      if (i >= 0 && (S.ann[i].u || 0) > row.u) continue;
+      let a; try { a = JSON.parse(row.d); } catch(e){ continue; }
+      a.u = row.u;
+      const j = annJson(a);
+      if (i >= 0){ if (annJson(S.ann[i]) === j) continue; S.ann[i] = a; } else S.ann.push(a);
+      lastSaved.set(a.id, j); changed = true;
+    }
+  }
+  if (changed){
+    store.set("bm.ann", S.ann);
+    if (ink || eraser || pen || editing) SYNC.needPaint = true; else if (S.words.length) paint();
+  }
+}
+async function syncNow(){
+  if (!SYNC.on || SYNC.busy) return;
+  if (ink || eraser || pen){ scheduleSync(1500); return; }
+  SYNC.busy = true; updateSyncUI();
+  try {
+    const byId = new Map(S.ann.map(a => [a.id, a]));
+    const changes = Object.keys(SYNC.dirty).map(id => {
+      const a = byId.get(id);
+      return a ? {id, u: a.u || a.t || Date.now(), d: annJson(a)} : {id, u: SYNC.dels[id] || Date.now(), d: null};
+    });
+    let since = SYNC.since, more = true, first = true, guard = 0;
+    while (more && guard++ < 50){
+      const r = await fetch("/api/sync", {method: "POST", credentials: "same-origin", headers: {"content-type": "application/json"},
+        body: JSON.stringify({since, changes: first ? changes : []})});
+      if (r.status === 401){ SYNC.on = false; SYNC.busy = false; setSyncState("login"); return; }
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      const res = await r.json();
+      if (first){
+        const now = new Map(S.ann.map(a => [a.id, a]));
+        for (const c of changes){
+          const a = now.get(c.id);
+          if ((c.d === null && !a) || (a && annJson(a) === c.d)){ delete SYNC.dirty[c.id]; if (c.d === null) delete SYNC.dels[c.id]; }
+        }
+        first = false;
+      }
+      applyRows(res.rows || []);
+      since = res.seq; more = !!res.more;
+    }
+    SYNC.since = since; persistSync(); SYNC.state = "ok";
+  } catch(e){ SYNC.state = (navigator.onLine === false) ? "offline" : "error"; }
+  SYNC.busy = false; updateSyncUI();
+  if (Object.keys(SYNC.dirty).length && SYNC.state === "ok") scheduleSync(2000);
+}
+async function initSync(){
+  let r;
+  try { r = await fetch("/api/ping", {credentials: "same-origin", cache: "no-store"}); } catch(e){ return; }
+  if (r.status === 401){ setSyncState("login"); return; }
+  if (!r.ok) return;
+  let j = null; try { j = await r.json(); } catch(e){ return; }
+  if (!j || !j.bm) return;
+  SYNC.on = true;
+  if (!store.get("bm.synced", false)){
+    for (const a of S.ann){ if (!a.u) a.u = a.t || Date.now(); SYNC.dirty[a.id] = 1; }
+    store.set("bm.ann", S.ann); store.set("bm.synced", true); persistSync();
+  }
+  syncNow();
+  setInterval(() => { if (document.visibilityState === "visible") syncNow(); }, 45000);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") syncNow(); });
+  window.addEventListener("online", () => syncNow());
+}
+const savePrefs = () => store.set("bm.prefs", S.p);
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
+const present = () => document.body.classList.contains("present");
+
+function toast(msg){ const t = document.createElement("div"); t.className = "toast"; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 1800); }
+
+/* ---------- data ---------- */
+async function loadBook(id, dir){
+  dir = dir || "syn"; const key = dir + "/" + id;
+  if (S.cache[key]) return S.cache[key];
+  const r = await fetch("data/" + key + ".json");
+  if (!r.ok) throw new Error("Не удалось загрузить книгу " + id);
+  return (S.cache[key] = await r.json());
+}
+const MORPH = {
+  pos:{"A-":"прил.","C-":"союз","D-":"нареч.","I-":"межд.","N-":"сущ.","P-":"предлог","RA":"артикль","RD":"указат. мест.","RI":"вопр./неопр. мест.","RP":"личн. мест.","RR":"относ. мест.","V-":"глагол","X-":"частица"},
+  person:{"1":"1 л.","2":"2 л.","3":"3 л."},
+  tense:{P:"наст.",I:"имперф.",F:"буд.",A:"аорист",X:"перфект",Y:"плюсквамперф."},
+  voice:{A:"действ.",M:"средн.",P:"страд."},
+  mood:{I:"изъявит.",D:"повелит.",S:"сослагат.",O:"желат.",N:"инфинитив",P:"причастие"},
+  kase:{N:"им.",G:"род.",D:"дат.",A:"вин.",V:"зват."},
+  num:{S:"ед.",P:"мн."}, gen:{M:"м.р.",F:"ж.р.",N:"ср.р."}, deg:{C:"сравн.",S:"превосх."}
+};
+function decode(code){
+  const p = code.slice(2), M = MORPH, out = [M.pos[code.slice(0,2)] || ""];
+  const parts = [M.tense[p[1]], M.voice[p[2]], M.mood[p[3]], M.person[p[0]], M.kase[p[4]], M.num[p[5]], M.gen[p[6]], M.deg[p[7]]];
+  for (const x of parts) if (x) out.push(x);
+  return out.join(" ");
+}
+
+function tokenize(text){
+  const out = []; let inBr = false, inIt = false;
+  for (const raw of text.split(" ")){
+    if (!raw) continue;
+    const br0 = inBr, it0 = inIt; let br = br0, it = it0, t = "";
+    for (const ch of raw){
+      if (ch === "_"){ inIt = !inIt; it = true; continue; }
+      if (ch === "[") { inBr = true; br = true; }
+      if (ch === "]") { inBr = false; }
+      t += ch;
+    }
+    if (t) out.push({t, it, br});
+  }
+  return out;
+}
+
+/* ---------- rendering ---------- */
+function bookTitle(b){ return S.byId[b].n; }
+function chapLabel(b){ return b === "Ps" ? "Псалом" : "Глава"; }
+
+async function show(b, c, keepScroll){
+  const meta = S.byId[b]; if (!meta) return;
+  c = Math.max(1, Math.min(meta.c, c));
+  S.cur = {b, c}; store.set("bm.pos", S.cur);
+  const want = b + "-" + c;
+  if (location.hash.slice(1) !== want) history.replaceState(null, "", "#" + want);
+  $("refname").innerHTML = meta.s + " " + c;
+  $("bookname").textContent = meta.n;
+  $("chaptitle").innerHTML = chapLabel(b) + " <b>" + c + "</b>";
+  let data, gdata = null;
+  const wantG = meta.t === "nt" && S.p.grc;
+  $("grcbtn").hidden = meta.t !== "nt";
+  $("grcbtn").setAttribute("aria-pressed", String(!!S.p.grc));
+  try { data = await loadBook(b); } catch(e){ $("text").textContent = e.message; return; }
+  if (wantG){ try { gdata = await loadBook(b, "grc"); } catch(e){ toast("Греческий текст не загрузился"); } }
+  const gmap = new Map(gdata ? gdata.ch[c-1] : []);
+  document.querySelector(".page").classList.toggle("wide", !!gdata);
+  $("credit").hidden = !gdata;
+  if (S.cur.b !== b || S.cur.c !== c) return;
+  const verses = data.ch[c-1];
+  const frag = document.createDocumentFragment();
+  S.words = []; S.idx = new Map(); S.rows = new Map();
+  for (const [v, txt] of verses){
+    const row = document.createElement("div"); row.className = "vr"; row.dataset.v = v; S.rows.set(v, row);
+    const vn = document.createElement("span"); vn.className = "vn"; vn.textContent = v; vn.dataset.v = v;
+    const vt = document.createElement("div"); vt.className = "vt";
+    const toks = tokenize(txt);
+    toks.forEach((tk, i) => {
+      const w = document.createElement("span");
+      w.className = "w" + (tk.it ? " it" : "") + (tk.br ? " br" : "");
+      w.textContent = tk.t; w.dataset.i = S.words.length;
+      S.idx.set("s:" + v + ":" + i, S.words.length);
+      vt.appendChild(w);
+      let sp = null;
+      if (i < toks.length - 1){ sp = document.createElement("span"); sp.textContent = " "; vt.appendChild(sp); }
+      S.words.push({el: w, sp, v, w: i, row, tx: "s", cell: vt});
+    });
+    const notes = document.createElement("div"); notes.className = "vnotes";
+    row.append(vn, vt);
+    if (gdata){
+      row.classList.add("two");
+      const gk = document.createElement("div"); gk.className = "gk"; gk.lang = "grc";
+      const ws = gmap.get(v);
+      if (!ws){ const m = document.createElement("span"); m.className = "gmiss"; m.textContent = "нет в греческом тексте SBLGNT"; gk.appendChild(m); }
+      else ws.forEach(([t, lem, code], i) => {
+        const w = document.createElement("span"); w.className = "w"; w.textContent = t; w.dataset.i = S.words.length;
+        S.idx.set("g:" + v + ":" + i, S.words.length);
+        gk.appendChild(w);
+        let sp = null;
+        if (i < ws.length - 1){ sp = document.createElement("span"); sp.textContent = " "; gk.appendChild(sp); }
+        S.words.push({el: w, sp, v, w: i, row, tx: "g", cell: gk, lem, code});
+      });
+      row.appendChild(gk);
+    }
+    row.appendChild(notes); frag.appendChild(row);
+  }
+  const text = $("text"); text.replaceChildren(frag);
+  S.sel = null;
+  paint();
+  const prev = neighbor(-1), next = neighbor(1);
+  $("prev2").textContent = prev ? "← " + S.byId[prev.b].s + " " + prev.c : "";
+  $("next2").textContent = next ? S.byId[next.b].s + " " + next.c + " →" : "";
+  if (!keepScroll) window.scrollTo(0, 0);
+}
+
+function neighbor(d){
+  const i = S.books.findIndex(x => x.id === S.cur.b); let c = S.cur.c + d;
+  if (c >= 1 && c <= S.books[i].c) return {b: S.cur.b, c};
+  const j = i + d; if (j < 0 || j >= S.books.length) return null;
+  return {b: S.books[j].id, c: d > 0 ? 1 : S.books[j].c};
+}
+
+function isAI(a){ return typeof a.id === "string" && a.id.startsWith("cl-"); }
+function visible(a){
+  if (a.b !== S.cur.b || a.c !== S.cur.c) return false;
+  if (isAI(a)) return S.p.showAI;
+  if (a.layer === "lesson") return present() || S.p.showLesson;
+  return !present() && S.p.showMe;
+}
+function rangeOf(a){
+  const t = a.tx || "s";
+  const i = S.idx.get(t + ":" + a.s[0] + ":" + a.s[1]), j = S.idx.get(t + ":" + a.e[0] + ":" + a.e[1]);
+  return (i === undefined || j === undefined) ? null : [i, j];
+}
+
+function paint(){
+  for (const x of S.words){
+    for (const el of [x.el, x.sp]) if (el){ el.className = el === x.el ? x.el.className.split(" ").filter(c => c === "w" || c === "it" || c === "br").join(" ") : ""; el.removeAttribute("style"); }
+  }
+  document.querySelectorAll(".vnotes").forEach(n => n.replaceChildren());
+  document.querySelectorAll("#text .nmark").forEach(n => n.remove());
+  document.querySelectorAll(".vr.vsel").forEach(n => n.classList.remove("vsel"));
+  document.querySelectorAll("#text svg.ink").forEach(n => n.remove());
+  const list = S.ann.filter(visible).sort((a,b) => a.t - b.t);
+  const fpx = parseFloat(getComputedStyle(text).fontSize) || 20;
+  const inks = [];
+  for (const a of list){
+    if (a.k === "ink"){ inks.push(a); continue; }
+    const r = rangeOf(a); if (!r) continue; const [i, j] = r;
+    const tx = S.words[i].tx;
+    for (let k = i; k <= j; k++){
+      const x = S.words[k];
+      if (x.tx !== tx) continue;
+      const targets = [x.el];
+      if (k < j && x.sp && S.words[k+1].cell === x.cell) targets.push(x.sp);
+      for (const el of targets){
+        if (a.k === "hl"){ el.classList.add("hl"); el.style.setProperty("--hl", "var(--m-" + a.col + ")"); }
+        else if (a.k === "ul"){ el.classList.add("ul"); el.style.setProperty("--ul", "var(--s-" + a.col + ")"); }
+        else if (a.k === "cc"){ el.classList.add("cc"); el.style.setProperty("--cc", "var(--s-" + a.col + ")");
+          if (el === x.el && (k === i || x.cell !== S.words[k-1].cell)) el.classList.add("cs");
+          if (el === x.el && (k === j || x.cell !== S.words[k+1].cell || !x.sp)) el.classList.add("ce"); }
+        else if (a.k === "note" && el === x.el) el.classList.add("nt");
+      }
+    }
+    if (a.k === "note") addNoteCard(a, i, j);
+  }
+  for (const a of inks) drawInk(a, fpx);
+  if (S.sel){
+    const [i, j] = selRange(), tx = S.words[i].tx;
+    for (let k = i; k <= j; k++){
+      const x = S.words[k]; if (x.tx !== tx) continue;
+      x.el.classList.add("sel");
+      if (k < j && x.sp && S.words[k+1].cell === x.cell) x.sp.classList.add("sel");
+      x.row.classList.add("vsel");
+    }
+  }
+  updateDock();
+}
+
+function quoteOf(i, j){
+  const tx = S.words[i].tx;
+  const ws = S.words.slice(i, j + 1).filter(x => x.tx === tx).map(x => x.el.textContent);
+  let q = ws.join(" ");
+  if (ws.length > 9) q = ws.slice(0, 4).join(" ") + " … " + ws.slice(-3).join(" ");
+  return q;
+}
+function refOf(i, j){
+  const a = S.words[i].v, b = S.words[j].v, m = S.byId[S.cur.b];
+  return m.s + " " + S.cur.c + ":" + a + (b !== a ? "–" + b : "");
+}
+function addNoteCard(a, i, j){
+  const row = S.words[j].row;
+  const card = document.createElement("button"); card.className = "note" + (a.layer === "lesson" ? " lesson" : "") + (isAI(a) ? " ai" : ""); card.dataset.id = a.id;
+  const q = document.createElement("span"); q.className = "q";
+  const tag = document.createElement("i"); tag.textContent = isAI(a) ? "Claude" : a.layer === "lesson" ? "урок" : "лично";
+  q.append(tag, document.createTextNode("«" + quoteOf(i, j) + "»"));
+  const tx = document.createElement("span"); tx.className = "tx"; tx.textContent = a.text;
+  card.append(q, tx);
+  row.querySelector(".vnotes").appendChild(card);
+  const mark = document.createElement("span"); mark.className = "nmark";
+  S.words[j].el.appendChild(mark);
+}
+
+/* ---------- selection ---------- */
+function selRange(){ const {a, b} = S.sel; return a <= b ? [a, b] : [b, a]; }
+function setSel(a, b){ S.sel = (a === null) ? null : {a, b}; paint(); }
+function wordIndexAt(x, y){
+  const el = document.elementFromPoint(x, y); if (!el) return null;
+  const w = el.closest && el.closest(".w"); return w ? +w.dataset.i : null;
+}
+
+/* ---------- applying tools ---------- */
+function makeAnn(i, j, k, extra){
+  const s = S.words[i], e = S.words[j];
+  return Object.assign({id: uid(), b: S.cur.b, c: S.cur.c, tx: s.tx, s: [s.v, s.w], e: [e.v, e.w], k, layer: present() ? "lesson" : S.p.layer, t: Date.now()}, extra || {});
+}
+function overlaps(a, i, j){
+  if (a.k === "ink" || (a.tx || "s") !== S.words[i].tx) return false;
+  const r = rangeOf(a); return r && r[0] <= j && r[1] >= i;
+}
+function applyStyle(i, j){
+  pushUndo();
+  const st = S.p.style === "ink" ? "hl" : S.p.style;
+  if (st === "erase"){
+    const before = S.ann.length;
+    S.ann = S.ann.filter(a => !(visible(a) && a.k !== "note" && overlaps(a, i, j)));
+    if (S.ann.length === before){ undoStack.pop(); updateUndo(); toast("Здесь нечего стирать"); }
+  } else {
+    const layer = present() ? "lesson" : S.p.layer;
+    const same = S.ann.find(a => visible(a) && a.k === st && a.layer === layer && (r => r && r[0] === i && r[1] === j)(rangeOf(a)));
+    if (same){
+      if (same.col === S.p.color) S.ann = S.ann.filter(a => a !== same);
+      else { same.col = S.p.color; same.t = Date.now(); }
+    } else S.ann.push(makeAnn(i, j, st, {col: S.p.color}));
+  }
+  saveAnn();
+}
+
+/* ---------- undo ---------- */
+const undoStack = [];
+function pushUndo(){ undoStack.push(JSON.stringify(S.ann)); if (undoStack.length > 40) undoStack.shift(); updateUndo(); }
+function doUndo(){ if (!undoStack.length) return; S.ann = JSON.parse(undoStack.pop()); saveAnn(); paint(); updateUndo(); }
+function updateUndo(){ $("undobtn").disabled = !undoStack.length; }
+
+/* ---------- handwriting ---------- */
+const SVGNS = "http://www.w3.org/2000/svg";
+function rowSvg(row){
+  let svg = row.querySelector(":scope > svg.ink");
+  if (!svg){ svg = document.createElementNS(SVGNS, "svg"); svg.setAttribute("class", "ink"); svg.setAttribute("aria-hidden", "true"); row.appendChild(svg); }
+  return svg;
+}
+function strokePath(pts){
+  const n = pts.length, f = v => v.toFixed(1); if (!n) return "";
+  if (n === 1){ const p = pts[0], r = Math.max(.6, p.w / 2); return "M" + f(p.x - r) + "," + f(p.y) + "a" + f(r) + "," + f(r) + " 0 1,0 " + f(2*r) + ",0a" + f(r) + "," + f(r) + " 0 1,0 " + f(-2*r) + ",0Z"; }
+  const w = pts.map((p, i) => (pts[Math.max(0, i-1)].w + 2*p.w + pts[Math.min(n-1, i+1)].w) / 4);
+  const L = [], R = [];
+  for (let i = 0; i < n; i++){
+    const a = pts[Math.max(0, i-1)], b = pts[Math.min(n-1, i+1)];
+    let tx = b.x - a.x, ty = b.y - a.y; const d = Math.hypot(tx, ty) || 1; tx /= d; ty /= d;
+    const r = w[i] / 2;
+    L.push([pts[i].x - ty*r, pts[i].y + tx*r]); R.push([pts[i].x + ty*r, pts[i].y - tx*r]);
+  }
+  const r0 = w[0] / 2, r1 = w[n-1] / 2;
+  let d = "M" + f(L[0][0]) + "," + f(L[0][1]);
+  for (let i = 1; i < n; i++) d += "L" + f(L[i][0]) + "," + f(L[i][1]);
+  d += "A" + f(r1) + "," + f(r1) + " 0 0,0 " + f(R[n-1][0]) + "," + f(R[n-1][1]);
+  for (let i = n - 2; i >= 0; i--) d += "L" + f(R[i][0]) + "," + f(R[i][1]);
+  d += "A" + f(r0) + "," + f(r0) + " 0 0,0 " + f(L[0][0]) + "," + f(L[0][1]) + "Z";
+  return d;
+}
+const inkWidth = (base, fpx, pr) => base * fpx * (0.4 + 0.9 * pr);
+// Штрих привязан к ближайшему слову (a.aw): на другом экране он едет вместе с этим словом.
+// Старые штрихи без привязки отсчитываются от начала стиха.
+function inkOrigin(a, row){
+  if (a.aw){
+    const k = S.idx.get(a.aw[0] + ":" + a.aw[1] + ":" + a.aw[2]);
+    if (k !== undefined && S.words[k].row === row){
+      const wr = S.words[k].el.getBoundingClientRect(), rr = row.getBoundingClientRect();
+      return {x: wr.left - rr.left, y: wr.top - rr.top};
+    }
+  }
+  return {x: 0, y: 0};
+}
+function nearestWord(x, y){
+  let best = null, bd = Infinity;
+  for (let k = 0; k < S.words.length; k++){
+    const b = S.words[k].el.getBoundingClientRect();
+    const dx = Math.max(b.left - x, 0, x - b.right), dy = Math.max(b.top - y, 0, y - b.bottom);
+    const d = dx * dx + dy * dy * 4; if (d < bd){ bd = d; best = k; }
+  }
+  return best;
+}
+function drawInk(a, fpx){
+  const row = S.rows.get(a.v); if (!row) return;
+  const o = inkOrigin(a, row), pts = [];
+  for (let i = 0; i < a.p.length; i += 3) pts.push({x: o.x + a.p[i] * fpx, y: o.y + a.p[i+1] * fpx, w: inkWidth(a.wd || 0.09, fpx, a.p[i+2])});
+  const path = document.createElementNS(SVGNS, "path");
+  path.setAttribute("d", strokePath(pts)); path.style.fill = "var(--s-" + a.col + ")";
+  rowSvg(row).appendChild(path);
+}
+function rowAt(y){
+  let best = null, bd = Infinity;
+  for (const r of S.rows.values()){
+    const b = r.getBoundingClientRect();
+    if (y >= b.top && y <= b.bottom) return r;
+    const d = Math.min(Math.abs(y - b.top), Math.abs(y - b.bottom)); if (d < bd){ bd = d; best = r; }
+  }
+  return best;
+}
+let ink = null, eraser = null;
+function startInk(e){
+  const row = rowAt(e.clientY); if (!row) return;
+  pushUndo();
+  const path = document.createElementNS(SVGNS, "path"); path.style.fill = "var(--s-" + S.p.color + ")";
+  rowSvg(row).appendChild(path);
+  ink = {id: e.pointerId, row, path, pts: [], pr: [], pen: e.pointerType === "pen", fpx: parseFloat(getComputedStyle(text).fontSize) || 20};
+  addInk(e);
+}
+function addInk(e){
+  const evs = (e.getCoalescedEvents && e.getCoalescedEvents().length) ? e.getCoalescedEvents() : [e];
+  const rr = ink.row.getBoundingClientRect();
+  for (const ev of evs){
+    const x = ev.clientX - rr.left, y = ev.clientY - rr.top, last = ink.pts[ink.pts.length - 1];
+    if (last && Math.hypot(x - last.x, y - last.y) < 1.2) continue;
+    const pr = ink.pen ? Math.max(0.05, Math.min(1, ev.pressure || 0.5)) : 0.67;
+    ink.pts.push({x, y, w: inkWidth(S.p.inkw, ink.fpx, pr)}); ink.pr.push(pr);
+  }
+  ink.path.setAttribute("d", strokePath(ink.pts));
+}
+function endInk(cancel){
+  if (!ink) return;
+  const k = ink; ink = null; ignoreClickUntil = Date.now() + 400;
+  if (cancel || !k.pts.length){ undoStack.pop(); updateUndo(); paint(); return; }
+  const p = [];
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const q of k.pts){ x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y); }
+  const rr = k.row.getBoundingClientRect();
+  // Если центр штриха попадает на слово (обвели, зачеркнули, подчеркнули), привязываем к нему.
+  // Иначе (надпись между строк) берём слово у нижнего края штриха: подписи над строкой относятся к слову под ними.
+  const cx = rr.left + (x0 + x1) / 2, cy = rr.top + (y0 + y1) / 2;
+  let wk = null;
+  for (let i = 0; i < S.words.length && wk === null; i++){
+    const b = S.words[i].el.getBoundingClientRect();
+    if (cx >= b.left - 2 && cx <= b.right + 2 && cy >= b.top && cy <= b.bottom) wk = i;
+  }
+  if (wk === null) wk = nearestWord(cx, rr.top + y1);
+  const a = {id: uid(), b: S.cur.b, c: S.cur.c, k: "ink", v: +k.row.dataset.v, col: S.p.color, wd: S.p.inkw, layer: present() ? "lesson" : S.p.layer, t: Date.now()};
+  let o = {x: 0, y: 0};
+  if (wk !== null){
+    const w = S.words[wk], wr = w.el.getBoundingClientRect();
+    a.v = w.v; a.aw = [w.tx, w.v, w.w]; o = {x: wr.left - rr.left, y: wr.top - rr.top};
+  }
+  k.pts.forEach((q, i) => p.push(+((q.x - o.x) / k.fpx).toFixed(3), +((q.y - o.y) / k.fpx).toFixed(3), +k.pr[i].toFixed(2)));
+  a.p = p;
+  S.ann.push(a);
+  saveAnn(); paint();
+}
+function eraseAt(x, y){
+  const fpx = parseFloat(getComputedStyle(text).fontSize) || 20; let hit = false;
+  for (const a of S.ann){
+    if (a.k !== "ink" || !visible(a)) continue;
+    const row = S.rows.get(a.v); if (!row) continue;
+    const rr = row.getBoundingClientRect(), o = inkOrigin(a, row);
+    for (let i = 0; i < a.p.length; i += 3)
+      if (Math.hypot(rr.left + o.x + a.p[i]*fpx - x, rr.top + o.y + a.p[i+1]*fpx - y) < 14){ a._del = true; hit = true; break; }
+  }
+  const k = wordIndexAt(x, y);
+  if (k !== null) for (const a of S.ann) if (visible(a) && a.k !== "note" && overlaps(a, k, k)){ a._del = true; hit = true; }
+  if (hit){ S.ann = S.ann.filter(a => !a._del); eraser.hit = true; paint(); }
+}
+function drawStyle(){ return S.p.style === "ink" || S.p.style === "erase"; }
+function canDraw(e){ return e.pointerType === "pen" || (e.pointerType === "mouse" && e.button === 0) || (e.pointerType === "touch" && fingerOn()); }
+function fingerOn(){
+  if (S.p.finger === null){ try { return matchMedia("(hover: none) and (pointer: coarse)").matches && Math.min(screen.width, screen.height) < 600; } catch(e){ return false; } }
+  return !!S.p.finger;
+}
+
+/* ---------- pointer handling ---------- */
+const text = $("text");
+let pen = null, mouse = null, stylusTouch = false, ignoreClickUntil = 0;
+
+text.addEventListener("touchstart", e => { stylusTouch = [...e.touches].some(t => t.touchType === "stylus"); }, {passive: true});
+text.addEventListener("touchmove", e => { if (stylusTouch || ink || eraser) e.preventDefault(); }, {passive: false});
+
+text.addEventListener("pointerdown", e => {
+  if (e.target.closest(".note")) return;
+  if (drawStyle() && canDraw(e)){
+    e.preventDefault();
+    if (S.sel) setSel(null);
+    if (S.p.style === "ink") startInk(e);
+    else { pushUndo(); eraser = {id: e.pointerId, hit: false}; eraseAt(e.clientX, e.clientY); }
+    return;
+  }
+  const i = (e.target.closest(".w") || {}).dataset?.i;
+  if (e.pointerType === "pen"){
+    if (i === undefined) return;
+    e.preventDefault();
+    pen = {a: +i, b: +i};
+    document.body.classList.add("pen-live");
+    document.body.style.setProperty("--pv", "var(--" + (S.p.style === "hl" ? "m-" : "s-") + S.p.color + ")");
+    setSel(+i, +i);
+  } else if (e.pointerType === "mouse" && e.button === 0 && i !== undefined){
+    mouse = {a: +i, b: +i, moved: false};
+  }
+});
+window.addEventListener("pointermove", e => {
+  if (ink && e.pointerId === ink.id){ addInk(e); return; }
+  if (eraser && e.pointerId === eraser.id){ eraseAt(e.clientX, e.clientY); return; }
+  if (pen && e.pointerType === "pen"){
+    const k = wordIndexAt(e.clientX, e.clientY);
+    if (k !== null && k !== pen.b && S.words[k].tx === S.words[pen.a].tx){ pen.b = k; setSel(pen.a, k); }
+  } else if (mouse && e.pointerType === "mouse"){
+    const k = wordIndexAt(e.clientX, e.clientY);
+    if (k !== null && k !== mouse.b && S.words[k].tx === S.words[mouse.a].tx){ mouse.b = k; mouse.moved = true; setSel(mouse.a, k); }
+  }
+});
+function endPen(cancel){
+  if (!pen) return;
+  const [i, j] = pen.a <= pen.b ? [pen.a, pen.b] : [pen.b, pen.a];
+  pen = null; document.body.classList.remove("pen-live");
+  ignoreClickUntil = Date.now() + 500;
+  if (!cancel) applyStyle(i, j);
+  setSel(null);
+}
+function endEraser(){
+  if (!eraser) return;
+  if (SYNC.needPaint){ SYNC.needPaint = false; setTimeout(paint, 0); }
+  if (eraser.hit) saveAnn(); else { undoStack.pop(); updateUndo(); }
+  eraser = null; ignoreClickUntil = Date.now() + 400;
+}
+window.addEventListener("pointerup", e => {
+  if (ink && e.pointerId === ink.id){ endInk(false); return; }
+  if (eraser && e.pointerId === eraser.id){ endEraser(); return; }
+  if (e.pointerType === "pen") endPen(false);
+  if (e.pointerType === "mouse" && mouse){ if (mouse.moved) ignoreClickUntil = Date.now() + 300; mouse = null; }
+});
+window.addEventListener("pointercancel", e => {
+  if (ink && e.pointerId === ink.id){ endInk(false); return; }
+  if (eraser && e.pointerId === eraser.id){ endEraser(); return; }
+  if (e.pointerType === "pen") endPen(true); mouse = null;
+});
+
+text.addEventListener("click", e => {
+  if (Date.now() < ignoreClickUntil) return;
+  const note = e.target.closest(".note");
+  if (note){ openNote(S.ann.find(a => a.id === note.dataset.id)); return; }
+  if (present()) return;
+  const vn = e.target.closest(".vn");
+  if (vn){
+    const v = +vn.dataset.v;
+    const ks = S.words.map((x, k) => x.v === v && x.tx === "s" ? k : -1).filter(k => k >= 0);
+    const a = ks[0], b = ks[ks.length - 1];
+    if (S.sel && S.words[S.sel.a].tx === "s"){ const [i, j] = selRange(); setSel(Math.min(i, a), Math.max(j, b)); }
+    else setSel(a, b);
+    return;
+  }
+  const w = e.target.closest(".w");
+  if (w){
+    const k = +w.dataset.i;
+    if (!S.sel || S.words[S.sel.a].tx !== S.words[k].tx) setSel(k, k);
+    else { const [i, j] = selRange();
+      if (i === j && i === k) setSel(null);
+      else setSel(Math.min(i, k), Math.max(j, k)); }
+    return;
+  }
+  if (S.sel) setSel(null);
+});
+
+/* ---------- dock ---------- */
+function updateDock(){
+  const has = !!S.sel;
+  $("selinfo").hidden = !has;
+  const sg = $("selgr"); sg.replaceChildren();
+  if (has){
+    const [i, j] = selRange(); $("selref").textContent = refOf(i, j) + (S.words[i].tx === "g" ? " (греч.)" : "");
+    const x = S.words[i];
+    if (i === j && x.tx === "g"){
+      const l = document.createElement("span"); l.className = "lem"; l.textContent = x.lem; l.lang = "grc";
+      sg.append(l, document.createTextNode(decode(x.code)));
+    }
+  }
+  $("notebtn").disabled = !has;
+  document.querySelectorAll(".sw").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.c === S.p.color && S.p.style !== "erase")));
+  document.querySelectorAll(".tb[data-style]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.style === S.p.style)));
+  $("inkw").hidden = S.p.style !== "ink";
+  const dots = $("inkw").firstElementChild; dots.replaceChildren();
+  [0.06, 0.09, 0.14].forEach(wv => { const i = document.createElement("i"); const d = 4 + wv * 40; i.style.width = i.style.height = d + "px"; if (wv === S.p.inkw) i.className = "on"; dots.appendChild(i); });
+  document.body.classList.toggle("finger-draw", drawStyle() && fingerOn());
+  document.body.classList.toggle("drawing", drawStyle());
+  $("pink").setAttribute("aria-pressed", String(S.p.style === "ink"));
+  const lb = $("layerbtn"); lb.textContent = S.p.layer === "lesson" ? "Слой: урок" : "Слой: личный";
+  lb.classList.toggle("lesson", S.p.layer === "lesson");
+}
+function buildSwatches(){
+  const box = $("swatches");
+  for (const [c, name] of COLORS){
+    const b = document.createElement("button"); b.className = "sw"; b.dataset.c = c; b.title = name; b.setAttribute("aria-label", name);
+    b.style.setProperty("--c", "var(--m-" + c + ")"); b.style.setProperty("--cs", "var(--s-" + c + ")");
+    b.appendChild(document.createElement("span"));
+    b.addEventListener("click", () => {
+      S.p.color = c; if (S.p.style === "erase") S.p.style = "hl"; savePrefs();
+      if (S.sel){ const [i, j] = selRange(); applyStyle(i, j); setSel(null); } else updateDock();
+    });
+    box.appendChild(b);
+  }
+}
+document.querySelectorAll(".tb[data-style]").forEach(b => b.addEventListener("click", () => {
+  S.p.style = b.dataset.style;
+  if (S.p.style === "ink" && S.p.color === "yellow") S.p.color = "ink";
+  savePrefs();
+  if (S.sel && b.dataset.style !== "ink"){ const [i, j] = selRange(); applyStyle(i, j); setSel(null); }
+  else { if (S.sel) setSel(null); updateDock(); }
+}));
+$("selclear").addEventListener("click", () => setSel(null));
+$("syncbtn").addEventListener("click", () => {
+  if (SYNC.state === "login"){ location.href = "/login?next=" + encodeURIComponent("/" + location.hash); return; }
+  SYNC.state = ""; syncNow();
+});
+$("inkw").addEventListener("click", () => { const ws = [0.06, 0.09, 0.14]; S.p.inkw = ws[(ws.indexOf(S.p.inkw) + 1) % ws.length]; savePrefs(); updateDock(); });
+$("undobtn").addEventListener("click", doUndo);
+$("pundo").addEventListener("click", doUndo);
+$("pink").addEventListener("click", () => { S.p.style = S.p.style === "ink" ? "hl" : "ink"; savePrefs(); updateDock(); });
+$("layerbtn").addEventListener("click", () => {
+  S.p.layer = S.p.layer === "me" ? "lesson" : "me";
+  if (S.p.layer === "lesson") S.p.showLesson = true; else S.p.showMe = true;
+  savePrefs(); paint();
+});
+
+/* ---------- notes ---------- */
+let editing = null;
+function openNote(a){
+  if (!a && !S.sel) return;
+  let i, j;
+  if (a){ const r = rangeOf(a); if (!r) return; [i, j] = r; }
+  else [i, j] = selRange();
+  editing = a ? {a, i, j, layer: a.layer} : {a: null, i, j, layer: S.p.layer};
+  $("noteref").textContent = refOf(i, j);
+  $("notequote").textContent = "«" + quoteOf(i, j) + "»";
+  $("note-text").value = a ? a.text : "";
+  $("notedel").hidden = !a;
+  setNoteLayer(editing.layer);
+  $("noteed").hidden = false;
+  setTimeout(() => $("note-text").focus(), 50);
+}
+function setNoteLayer(l){ editing.layer = l; $("notelayer").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.l === l))); }
+$("notelayer").addEventListener("click", e => { const b = e.target.closest("button"); if (b) setNoteLayer(b.dataset.l); });
+function closeNote(){ $("noteed").hidden = true; editing = null; if (SYNC.needPaint){ SYNC.needPaint = false; paint(); } }
+$("noteclose").addEventListener("click", closeNote);
+$("notebtn").addEventListener("click", () => openNote(null));
+$("notesave").addEventListener("click", () => {
+  const t = $("note-text").value.trim();
+  if (!t){ toast("Напишите текст комментария"); return; }
+  pushUndo();
+  if (editing.a){ editing.a.text = t; editing.a.layer = editing.layer; }
+  else { const n = makeAnn(editing.i, editing.j, "note", {text: t}); n.layer = editing.layer; S.ann.push(n); }
+  if (editing.layer === "lesson") S.p.showLesson = true; else S.p.showMe = true;
+  saveAnn(); savePrefs(); closeNote(); S.sel = null; paint(); toast("Комментарий сохранён");
+});
+$("notedel").addEventListener("click", () => {
+  pushUndo();
+  if (editing.a) S.ann = S.ann.filter(a => a !== editing.a);
+  saveAnn(); closeNote(); paint(); toast("Комментарий удалён");
+});
+
+/* ---------- search ---------- */
+// Ищет подстроку по всем стихам выбранных книг. Регистр, е/ё и греческие ударения не учитываются.
+const SRCH = {scope: "all", lang: "syn", run: 0, LIMIT: 300};
+function normMap(str, greek){
+  let n = ""; const map = [];
+  for (let i = 0; i < str.length; i++){
+    let d = str[i];
+    if (greek) d = d.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    d = d.toLowerCase().replace(/ё/g, "е").replace(/ς/g, "σ").replace(/[’']/g, "’");
+    for (const ch of d){ n += ch; map.push(i); }
+  }
+  return {n, map};
+}
+function normQuery(q, greek){ return normMap(q.trim().replace(/\s+/g, " "), greek).n; }
+function syncSearchUI(){
+  const bk = S.byId[S.cur.b];
+  $("sbook").textContent = bk ? bk.s : "Эта книга";
+  document.querySelectorAll("#sscope button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.s === SRCH.scope)));
+  document.querySelectorAll("#slang button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.l === SRCH.lang)));
+}
+function openSearch(){
+  syncSearchUI(); $("search").hidden = false;
+  setTimeout(() => { $("sq").focus(); $("sq").select(); }, 50);
+}
+function addResult(bk, c, v, text, hits, greek){
+  const b = document.createElement("button"); b.className = "sr"; b.type = "button";
+  const ref = document.createElement("b"); ref.textContent = bk.s + " " + c + ":" + v;
+  const t = document.createElement("span"); if (greek){ t.className = "grc"; t.lang = "grc"; }
+  let pos = 0;
+  for (const [a, z] of hits){
+    if (a > pos) t.appendChild(document.createTextNode(text.slice(pos, a)));
+    const m = document.createElement("mark"); m.textContent = text.slice(a, z); t.appendChild(m); pos = z;
+  }
+  if (pos < text.length) t.appendChild(document.createTextNode(text.slice(pos)));
+  b.append(ref, t);
+  b.onclick = () => jumpTo(bk.id, c, v);
+  $("sres").appendChild(b);
+}
+function findHits(text, q, greek){
+  const {n, map} = normMap(text, greek), hits = [];
+  let i = n.indexOf(q);
+  while (i >= 0){ hits.push([map[i], map[i + q.length - 1] + 1]); i = n.indexOf(q, i + q.length); }
+  return hits;
+}
+async function runSearch(){
+  const raw = $("sq").value, greek = SRCH.lang === "grc", q = normQuery(raw, greek);
+  const run = ++SRCH.run; $("sres").replaceChildren();
+  if (q.length < 2){ $("sstatus").textContent = "Введите хотя бы две буквы."; return; }
+  let books = S.books;
+  if (SRCH.scope === "ot" || SRCH.scope === "nt") books = books.filter(b => b.t === SRCH.scope);
+  if (SRCH.scope === "book") books = books.filter(b => b.id === S.cur.b);
+  if (greek) books = books.filter(b => b.t === "nt");
+  if (!books.length){ $("sstatus").textContent = "Греческий текст есть только для Нового Завета."; return; }
+  let found = 0, verses = 0;
+  for (const bk of books){
+    $("sstatus").textContent = "Ищу… " + bk.n + (found ? " · найдено " + found : "");
+    let data; try { data = await loadBook(bk.id, greek ? "grc" : "syn"); } catch(e){ continue; }
+    if (run !== SRCH.run) return;
+    data.ch.forEach((vs, ci) => {
+      for (const [v, raw] of vs){
+        let text, hits;
+        if (greek){
+          text = raw.map(w => w[0]).join(" ");
+          hits = findHits(text, q, true);
+          if (!hits.length){ // поиск по словарной форме: «λογος» найдёт λόγου, λόγῳ…
+            let pos = 0;
+            for (const w of raw){ if (normQuery(w[1], true) === q) hits.push([pos, pos + w[0].length]); pos += w[0].length + 1; }
+          }
+        } else {
+          text = raw.replace(/_/g, "");
+          hits = findHits(text, q, false);
+        }
+        if (!hits.length) continue;
+        found += hits.length; verses++;
+        if (verses <= SRCH.LIMIT) addResult(bk, ci + 1, v, text, hits, greek);
+      }
+    });
+  }
+  if (run !== SRCH.run) return;
+  $("sstatus").textContent = verses
+    ? "Найдено стихов: " + verses + (verses > SRCH.LIMIT ? " (показаны первые " + SRCH.LIMIT + ")" : "") + ". Нажмите на стих, чтобы открыть главу."
+    : "Ничего не найдено. Попробуйте начало слова или другую форму.";
+}
+async function jumpTo(b, c, v){
+  $("search").hidden = true;
+  await show(b, c);
+  const row = S.rows.get(v); if (!row) return;
+  row.scrollIntoView({block: "center"});
+  row.classList.remove("flash"); void row.offsetWidth; row.classList.add("flash");
+}
+$("searchbtn").addEventListener("click", openSearch);
+$("searchclose").addEventListener("click", () => $("search").hidden = true);
+$("sform").addEventListener("submit", e => { e.preventDefault(); $("sq").blur(); runSearch(); });
+$("sscope").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; SRCH.scope = b.dataset.s; syncSearchUI(); if ($("sq").value.trim()) runSearch(); });
+$("slang").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; SRCH.lang = b.dataset.l; syncSearchUI(); if ($("sq").value.trim()) runSearch(); });
+
+/* ---------- navigator ---------- */
+function openNav(bookId){
+  const sh = $("navsheet"); sh.replaceChildren();
+  const head = document.createElement("div"); head.className = "sheethead";
+  const t = document.createElement("div"); t.className = "t";
+  const close = document.createElement("button"); close.className = "btn"; close.textContent = "✕"; close.setAttribute("aria-label", "Закрыть");
+  close.onclick = () => $("nav").hidden = true;
+  head.append(t, close); sh.appendChild(head);
+  if (!bookId){
+    t.textContent = "Книги";
+    for (const [part, label] of [["ot","Ветхий Завет"],["nt","Новый Завет"]]){
+      const h = document.createElement("h2"); h.textContent = label; sh.appendChild(h);
+      const g = document.createElement("div"); g.className = "grid";
+      for (const bk of S.books.filter(x => x.t === part)){
+        const b = document.createElement("button"); b.textContent = bk.s; b.title = bk.n;
+        if (bk.id === S.cur.b) b.className = "on";
+        b.onclick = () => bk.c === 1 ? (go(bk.id, 1), $("nav").hidden = true) : openNav(bk.id);
+        g.appendChild(b);
+      }
+      sh.appendChild(g);
+    }
+  } else {
+    const bk = S.byId[bookId]; t.textContent = bk.n;
+    const back = document.createElement("button"); back.className = "btn"; back.textContent = "← Книги"; back.onclick = () => openNav();
+    head.insertBefore(back, t);
+    const h = document.createElement("h2"); h.textContent = bookId === "Ps" ? "Псалмы" : "Главы"; sh.appendChild(h);
+    const g = document.createElement("div"); g.className = "grid ch";
+    for (let c = 1; c <= bk.c; c++){
+      const b = document.createElement("button"); b.textContent = c;
+      if (bookId === S.cur.b && c === S.cur.c) b.className = "on";
+      b.onclick = () => { go(bookId, c); $("nav").hidden = true; };
+      g.appendChild(b);
+    }
+    sh.appendChild(g);
+  }
+  $("nav").hidden = false;
+}
+function go(b, c){ show(b, c); }
+$("refbtn").addEventListener("click", () => openNav(S.cur.b));
+$("grcbtn").addEventListener("click", () => { S.p.grc = !S.p.grc; savePrefs(); show(S.cur.b, S.cur.c, true); });
+for (const [id, d] of [["prev",-1],["next",1],["prev2",-1],["next2",1]])
+  $(id).addEventListener("click", () => { const n = neighbor(d); if (n) go(n.b, n.c); });
+for (const id of ["nav","noteed","menu","search"]) $(id).addEventListener("click", e => { if (e.target.id === id){ $(id).hidden = true; if (id === "noteed") editing = null; } });
+window.addEventListener("hashchange", () => { const m = location.hash.slice(1).match(/^([0-9A-Za-z]+)-(\d+)$/); if (m && S.byId[m[1]] && (m[1] !== S.cur.b || +m[2] !== S.cur.c)) show(m[1], +m[2]); });
+window.addEventListener("keydown", e => {
+  if (e.target.tagName === "TEXTAREA" || (e.target.tagName === "INPUT" && e.key !== "Escape")) return;
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z"){ e.preventDefault(); doUndo(); return; }
+  if (e.key === "Escape"){ ["nav","noteed","menu","search"].forEach(id => $(id).hidden = true); if (present()) exitPresent(); else setSel(null); }
+  if (e.key === "ArrowLeft"){ const n = neighbor(-1); if (n) go(n.b, n.c); }
+  if (e.key === "ArrowRight"){ const n = neighbor(1); if (n) go(n.b, n.c); }
+});
+
+/* ---------- menu, fonts, backup ---------- */
+function applyFonts(){
+  document.documentElement.style.setProperty("--fs", S.p.fs + "px");
+  document.documentElement.style.setProperty("--pfs", S.p.pfs + "px");
+  $("fontval").textContent = S.p.fs + " пт";
+  if (S.words.length) paint();
+}
+function syncMenu(){
+  $("showMe").setAttribute("aria-checked", String(S.p.showMe)); $("showMe").textContent = S.p.showMe ? "✓" : "";
+  $("showLesson").setAttribute("aria-checked", String(S.p.showLesson)); $("showLesson").textContent = S.p.showLesson ? "✓" : "";
+  $("showAI").setAttribute("aria-checked", String(S.p.showAI)); $("showAI").textContent = S.p.showAI ? "✓" : "";
+  $("finger").setAttribute("aria-checked", String(fingerOn())); $("finger").textContent = fingerOn() ? "✓" : "";
+  $("backup").value = JSON.stringify({app:"bible-markup", v:1, ann:S.ann});
+  $("bkcount").textContent = "Пометок: " + S.ann.length;
+}
+$("menubtn").addEventListener("click", () => { syncMenu(); $("menu").hidden = false; });
+$("menuclose").addEventListener("click", () => $("menu").hidden = true);
+$("font-").addEventListener("click", () => { S.p.fs = Math.max(15, S.p.fs - 1); savePrefs(); applyFonts(); });
+$("font+").addEventListener("click", () => { S.p.fs = Math.min(48, S.p.fs + 1); savePrefs(); applyFonts(); });
+$("finger").addEventListener("click", () => { S.p.finger = !fingerOn(); savePrefs(); syncMenu(); updateDock(); });
+for (const k of ["showMe","showLesson","showAI"]) $(k).addEventListener("click", () => { S.p[k] = !S.p[k]; savePrefs(); syncMenu(); paint(); });
+$("copybk").addEventListener("click", () => {
+  const ta = $("backup");
+  navigator.clipboard.writeText(ta.value).then(() => toast("Копия скопирована"), () => { ta.focus(); ta.select(); toast("Выделено — скопируйте вручную"); });
+});
+$("importbk").addEventListener("click", () => {
+  try {
+    const d = JSON.parse($("backup").value);
+    const list = Array.isArray(d) ? d : d.ann;
+    if (!Array.isArray(list)) throw 0;
+    pushUndo();
+    const have = new Set(S.ann.map(a => a.id)); let n = 0;
+    for (const a of list) if (a && a.id && a.b && ((a.s && a.e) || (a.k === "ink" && a.p)) && !have.has(a.id)){ S.ann.push(a); n++; }
+    saveAnn(); syncMenu(); paint(); toast("Добавлено пометок: " + n);
+  } catch(e){ toast("В поле не резервная копия. Вставьте скопированный текст целиком"); }
+});
+
+/* ---------- presentation ---------- */
+let themeBefore = null;
+function enterPresent(){
+  themeBefore = document.documentElement.getAttribute("data-theme");
+  document.body.classList.add("present"); setSel(null); paint();
+  try { navigator.wakeLock && navigator.wakeLock.request("screen").catch(() => {}); } catch(e){}
+}
+function exitPresent(){
+  document.body.classList.remove("present");
+  if (themeBefore === null) document.documentElement.removeAttribute("data-theme"); else document.documentElement.setAttribute("data-theme", themeBefore);
+  paint();
+}
+$("present").addEventListener("click", enterPresent);
+$("pexit").addEventListener("click", exitPresent);
+$("ptheme").addEventListener("click", () => {
+  const dark = document.documentElement.getAttribute("data-theme") === "dark" || (!document.documentElement.getAttribute("data-theme") && matchMedia("(prefers-color-scheme: dark)").matches);
+  document.documentElement.setAttribute("data-theme", dark ? "light" : "dark");
+});
+$("pfont-").addEventListener("click", () => { S.p.pfs = Math.max(22, S.p.pfs - 2); savePrefs(); applyFonts(); });
+$("pfont+").addEventListener("click", () => { S.p.pfs = Math.min(64, S.p.pfs + 2); savePrefs(); applyFonts(); });
+
+let rsz = 0;
+try { document.fonts && document.fonts.ready.then(() => { if (!ink && !eraser && S.words.length) paint(); }); } catch(e){}
+// Если страницу увеличили двумя пальцами, iPad «приклеивает» панель к странице, и она уезжает при прокрутке.
+// Держим панель внизу видимой области и в обычном размере.
+function placeDock(){
+  const vv = window.visualViewport, d = $("dock"); if (!vv || !d) return;
+  if (vv.scale <= 1.01){ d.style.removeProperty("left"); d.style.removeProperty("top"); d.style.removeProperty("bottom"); d.style.removeProperty("transform"); d.style.removeProperty("transform-origin"); return; }
+  const x = vv.offsetLeft + vv.width / 2, y = vv.offsetTop + vv.height - 14 / vv.scale;
+  d.style.left = "0px"; d.style.top = "0px"; d.style.bottom = "auto"; d.style.transformOrigin = "0 0";
+  d.style.transform = "translate(" + x + "px," + y + "px) scale(" + (1 / vv.scale) + ") translate(-50%,-100%)";
+}
+if (window.visualViewport){ visualViewport.addEventListener("resize", placeDock); visualViewport.addEventListener("scroll", placeDock); window.addEventListener("scroll", placeDock, {passive: true}); }
+window.addEventListener("resize", () => { clearTimeout(rsz); rsz = setTimeout(() => { if (!ink && !eraser && S.words.length) paint(); }, 150); });
+
+/* ---------- start ---------- */
+(async function start(){
+  applyFonts(); buildSwatches(); updateDock(); updateUndo();
+  try {
+    const r = await fetch("data/books.json"); S.books = await r.json();
+  } catch(e){ $("text").textContent = "Не удалось загрузить список книг. Проверьте подключение и обновите страницу."; return; }
+  for (const b of S.books) S.byId[b.id] = b;
+  const m = location.hash.slice(1).match(/^([0-9A-Za-z]+)-(\d+)$/);
+  if (m && S.byId[m[1]]) S.cur = {b: m[1], c: +m[2]};
+  if (!S.byId[S.cur.b]) S.cur = {b: "John", c: 1};
+  if (!store.get("bm.seeded", false) && S.ann.length === 0){
+    // пример пометок, чтобы было видно, как это выглядит (Ин 3)
+    S.ann.push(
+      {id:"ex1", b:"John", c:3, s:[16,0], e:[16,20], k:"hl", col:"yellow", layer:"me", t:1},
+      {id:"ex2", b:"John", c:3, s:[3,12], e:[3,13], k:"cc", col:"blue", layer:"me", t:2},
+      {id:"ex3", b:"John", c:3, s:[16,2], e:[16,4], k:"ul", col:"pink", layer:"lesson", t:3},
+      {id:"ex4", b:"John", c:3, s:[3,12], e:[3,13], k:"note", layer:"me", t:4, text:"Пример комментария. Греч. ἄνωθεν — и «свыше», и «снова»: Никодим понимает второе. Удалите, нажав на заметку."}
+    );
+    for (const a of S.ann) if (a.id.startsWith("ex")){ a.u = a.t; lastSaved.set(a.id, annJson(a)); }
+    store.set("bm.seeded", true); store.set("bm.ann", S.ann);
+    if (!m) S.cur = {b:"John", c:3};
+  }
+  show(S.cur.b, S.cur.c);
+  initSync();
+  if ("serviceWorker" in navigator && location.protocol === "https:" && !/claude|anthropic/.test(location.hostname)){
+    try { navigator.serviceWorker.register("/sw.js").catch(() => {}); } catch(e){}
+  }
+})();
+})();
+</script>
