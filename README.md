@@ -37,3 +37,9 @@
 
 Греческий текст: SBL Greek New Testament (Society of Biblical Literature, Logos Bible Software).
 Морфология и леммы: MorphGNT (J. K. Tauber), CC BY-SA.
+
+## Публикация через GitHub
+
+Cloudflare Workers Builds: push в `main` выкладывает сайт. Команда выкладки `npx wrangler deploy`, папку `site/` собирает сам wrangler (`build.sh`). Коммит и push только по слову владельца. Код входа (секрет `LOGIN_CODE`) хранится в настройках Worker.
+
+Кнопка «Проповеди» читает указатель из базы архива (`sermons-db`, запись `idx`); в архив программа ничего не пишет.
