@@ -11,3 +11,12 @@ run_worker_first = true
 binding = "DB"
 database_name = "bible-markup-db"
 database_id = "e23bf07d-e42f-4c13-9e9f-26239429d0c8"
+
+# Архив проповедей: читается только указатель
+[[d1_databases]]
+binding = "SERMONS"
+database_name = "sermons-db"
+database_id = "ee47aaca-b6a2-459e-b591-5755d038a6ed"
+
+[build]
+command = "sh build.sh"

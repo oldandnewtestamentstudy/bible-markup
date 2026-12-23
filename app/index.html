@@ -166,6 +166,12 @@ textarea{width:100%; box-sizing:border-box; font:16px/1.5 var(--f-ui); color:var
 .sr span{display:block; font-family:var(--f-text); font-size:17px; line-height:1.5; color:var(--ink)}
 .sr span.grc{font-family:var(--f-greek)}
 .sr mark{background:var(--m-yellow); color:inherit; border-radius:3px; padding:0 1px}
+.ser{padding:12px 4px; border-top:1px solid var(--rule)}
+.ser a{font-family:var(--f-text); font-size:19px; line-height:1.35; color:var(--ink)}
+.ser button{color:var(--accent); font-size:15px; font-weight:600; padding:6px 10px 6px 0}
+.ser .hint{margin:0}
+.vn.ser1{box-shadow:inset -3px 0 0 var(--gold)}
+body.present .vn.ser1{box-shadow:none}
 .vr.flash{animation:vflash 2.6s ease-out}
 @keyframes vflash{0%,30%{background:var(--sel)} 100%{background:transparent}}
 .menu .item{display:flex; align-items:center; gap:10px; padding:10px 0; border-top:1px solid var(--rule)}
@@ -189,6 +195,10 @@ body:not(.present) .po{display:none}
 @media (max-width: 560px){
   :root{--fs:19px}
   .bar .lbl{display:none}
+  .bar{gap:2px}
+  .bar .btn{padding:0 5px; min-width:34px}
+  .bar .icon{flex:none}
+  #serbtn{gap:2px}
   .head h1{font-size:1.8em}
   .vr{grid-template-columns:1.25em minmax(0,1fr)}
   .chapnav{margin-left:1.55em}
@@ -203,6 +213,7 @@ body:not(.present) .po{display:none}
   <span class="grow"></span>
   <button class="btn" id="grcbtn" aria-pressed="false" hidden><span style="font-family:var(--f-greek);font-size:18px">αβ</span><span class="lbl">Греч.</span></button>
   <button class="btn np" id="syncbtn" hidden title="Синхронизация"><svg class="icon" viewBox="0 0 24 24"><path d="M7 18a4.5 4.5 0 01-.6-8.96A6 6 0 0118 9.5a4 4 0 01-.5 8.5z"/></svg><span class="lbl" id="synclbl"></span><span class="sdot" id="sdot"></span></button>
+  <button class="btn np" id="serbtn" hidden title="Мои проповеди на эту главу"><svg class="icon" viewBox="0 0 24 24"><path d="M6 4h9l4 4v12H6z"/><path d="M9 11h7M9 15h7"/></svg><span class="lbl">Проповеди</span><b id="sercnt"></b></button>
   <button class="btn np" id="searchbtn" aria-label="Поиск"><svg class="icon" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20"/></svg><span class="lbl">Поиск</span></button>
   <button class="btn np" id="menubtn" aria-label="Настройки"><span style="font-family:var(--f-text);font-size:18px">Aa</span></button>
   <button class="btn np solid" id="present"><svg class="icon" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M12 16v4M8 20h8"/></svg><span class="lbl">Показ</span></button>
@@ -242,6 +253,10 @@ body:not(.present) .po{display:none}
 </div>
 
 <div class="scrim" id="nav" hidden><div class="sheet" id="navsheet"></div></div>
+<div class="scrim" id="sermons" hidden><div class="sheet">
+  <div class="sheethead"><div class="t" id="sertitle"></div><button class="btn" id="serclose" aria-label="Закрыть">✕</button></div>
+  <div id="serlist"></div>
+</div></div>
 <div class="scrim" id="search" hidden><div class="sheet">
   <div class="sheethead"><div class="t">Поиск</div><button class="btn" id="searchclose" aria-label="Закрыть">✕</button></div>
   <form class="sform" id="sform"><input id="sq" type="search" placeholder="Слово или фраза" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"><button class="btn solid" type="submit">Найти</button></form>
@@ -507,7 +522,7 @@ async function show(b, c, keepScroll){
   }
   const text = $("text"); text.replaceChildren(frag);
   S.sel = null;
-  paint();
+  paint(); showSermons();
   const prev = neighbor(-1), next = neighbor(1);
   $("prev2").textContent = prev ? "← " + S.byId[prev.b].s + " " + prev.c : "";
   $("next2").textContent = next ? S.byId[next.b].s + " " + next.c + " →" : "";
@@ -1059,6 +1074,49 @@ $("sform").addEventListener("submit", e => { e.preventDefault(); $("sq").blur();
 $("sscope").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; SRCH.scope = b.dataset.s; syncSearchUI(); if ($("sq").value.trim()) runSearch(); });
 $("slang").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; SRCH.lang = b.dataset.l; syncSearchUI(); if ($("sq").value.trim()) runSearch(); });
 
+/* ---------- проповеди из архива ---------- */
+const ARCHIVE = "https://sermons.oleksiidadochkin.workers.dev/sermons/";
+let SER = store.get("bm.sermons", []);
+async function loadSermons(){
+  try { const r = await fetch("/api/sermons", {credentials: "same-origin", cache: "no-store"}); if (!r.ok) return; const j = await r.json(); if (!Array.isArray(j.list)) return; SER = j.list; store.set("bm.sermons", SER); showSermons(); } catch(e){}
+}
+function sermonsHere(){
+  const bi = S.books.findIndex(x => x.id === S.cur.b), here = l => (l || []).filter(r => r[0] === bi && r[1] === S.cur.c);
+  return SER.map(s => ({s, m: here(s.m), x: here(s.x)})).filter(o => o.m.length || o.x.length);
+}
+function showSermons(){
+  if (!S.books.length || !S.rows) return;
+  const L = sermonsHere(), main = L.filter(o => o.m.length);
+  $("serbtn").hidden = !L.length; $("sercnt").textContent = L.length || "";
+  $("serbtn").setAttribute("aria-label", "Мои проповеди на эту главу: " + L.length);
+  for (const [v, row] of S.rows){ const n = parseInt(v), on = main.some(o => o.m.some(r => n >= r[2] && n <= r[3])); row.querySelector(".vn").classList.toggle("ser1", on); }
+}
+function openSermons(){
+  const bk = S.byId[S.cur.b], L = sermonsHere(), box = $("serlist"); box.replaceChildren();
+  $("sertitle").textContent = "Проповеди: " + bk.s + " " + S.cur.c;
+  const add = (label, arr, key) => {
+    if (!arr.length) return; const h = document.createElement("h2"); h.textContent = label; box.appendChild(h);
+    for (const o of arr){
+      const d = document.createElement("div"); d.className = "ser";
+      const a = document.createElement("a"); a.href = ARCHIVE + "#card=" + o.s.id; a.target = "sermons"; a.textContent = o.s.t; d.appendChild(a);
+      const p = document.createElement("div");
+      for (const r of o[key]){ const b = document.createElement("button"); b.textContent = r[3] === 999 ? "вся глава" : "ст. " + r[2] + (r[3] > r[2] ? "–" + r[3] : ""); b.onclick = () => { $("sermons").hidden = true; flashVerse(r[2]); }; p.appendChild(b); }
+      d.appendChild(p);
+      const t = [key === "x" ? o.s.r : "", o.s.th, o.s.g ? "звучала " + [o.s.g[0].split("-").reverse().join("."), o.s.g[1]].filter(Boolean).join(", ") : ""].filter(Boolean).join(" · ");
+      if (t){ const n = document.createElement("p"); n.className = "hint"; n.textContent = t; d.appendChild(n); }
+      box.appendChild(d);
+    }
+  };
+  add("На это место", L.filter(o => o.m.length), "m"); add("Упоминают эту главу", L.filter(o => !o.m.length), "x");
+  $("sermons").hidden = false;
+}
+function flashVerse(v){
+  let row = null; for (const [k, r] of S.rows) if (parseInt(k) === +v) row = r; if (!row) return;
+  row.scrollIntoView({block: "center"}); row.classList.remove("flash"); void row.offsetWidth; row.classList.add("flash");
+}
+$("serbtn").addEventListener("click", openSermons);
+$("serclose").addEventListener("click", () => $("sermons").hidden = true);
+
 /* ---------- navigator ---------- */
 function openNav(bookId){
   const sh = $("navsheet"); sh.replaceChildren();
@@ -1101,12 +1159,12 @@ $("refbtn").addEventListener("click", () => openNav(S.cur.b));
 $("grcbtn").addEventListener("click", () => { S.p.grc = !S.p.grc; savePrefs(); show(S.cur.b, S.cur.c, true); });
 for (const [id, d] of [["prev",-1],["next",1],["prev2",-1],["next2",1]])
   $(id).addEventListener("click", () => { const n = neighbor(d); if (n) go(n.b, n.c); });
-for (const id of ["nav","noteed","menu","search"]) $(id).addEventListener("click", e => { if (e.target.id === id){ $(id).hidden = true; if (id === "noteed") editing = null; } });
+for (const id of ["nav","noteed","menu","search","sermons"]) $(id).addEventListener("click", e => { if (e.target.id === id){ $(id).hidden = true; if (id === "noteed") editing = null; } });
 window.addEventListener("hashchange", () => { const m = location.hash.slice(1).match(/^([0-9A-Za-z]+)-(\d+)$/); if (m && S.byId[m[1]] && (m[1] !== S.cur.b || +m[2] !== S.cur.c)) show(m[1], +m[2]); });
 window.addEventListener("keydown", e => {
   if (e.target.tagName === "TEXTAREA" || (e.target.tagName === "INPUT" && e.key !== "Escape")) return;
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z"){ e.preventDefault(); doUndo(); return; }
-  if (e.key === "Escape"){ ["nav","noteed","menu","search"].forEach(id => $(id).hidden = true); if (present()) exitPresent(); else setSel(null); }
+  if (e.key === "Escape"){ ["nav","noteed","menu","search","sermons"].forEach(id => $(id).hidden = true); if (present()) exitPresent(); else setSel(null); }
   if (e.key === "ArrowLeft"){ const n = neighbor(-1); if (n) go(n.b, n.c); }
   if (e.key === "ArrowRight"){ const n = neighbor(1); if (n) go(n.b, n.c); }
 });
@@ -1205,8 +1263,11 @@ window.addEventListener("resize", () => { clearTimeout(rsz); rsz = setTimeout(()
     store.set("bm.seeded", true); store.set("bm.ann", S.ann);
     if (!m) S.cur = {b:"John", c:3};
   }
-  show(S.cur.b, S.cur.c);
-  initSync();
+  const v0 = m && new URLSearchParams(location.search).get("v");
+  show(S.cur.b, S.cur.c).then(() => { if (v0) flashVerse(v0); });
+  if (v0) history.replaceState(null, "", "/" + location.hash);
+  initSync(); loadSermons();
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") loadSermons(); });
   if ("serviceWorker" in navigator && location.protocol === "https:" && !/claude|anthropic/.test(location.hostname)){
     try { navigator.serviceWorker.register("/sw.js").catch(() => {}); } catch(e){}
   }

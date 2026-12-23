@@ -143,6 +143,12 @@ export default {
     }
     if (url.pathname === "/api/ping") return J({ bm: 1, ok: true });
     if (url.pathname === "/api/sync" && request.method === "POST") return sync(request, env);
+    if (url.pathname === "/api/sermons") {
+      // Указатель проповедей из архива (база sermons-db, только чтение)
+      if (!env.SERMONS) return J({ list: [] });
+      const r = await env.SERMONS.prepare("SELECT data FROM rec WHERE id = 'idx' AND deleted = 0").first();
+      return new Response((r && r.data) || '{"list":[]}', { headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
+    }
     if (url.pathname.startsWith("/api/")) return J({ error: "не найдено" }, 404);
     const res = await env.ASSETS.fetch(request);
     const h = new Headers(res.headers);
